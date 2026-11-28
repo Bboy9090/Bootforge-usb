@@ -5,84 +5,120 @@
 <title>Boot It Back — BootForge USB</title>
 <style>
   :root {
-    --bg: #0B0D14;
-    --surface: #151821;
-    --surface2: #202430;
-    --primary: #0541FC;
-    --accent: #F6B467;
-    --text: #F4F7FC;
-    --muted: #9CAEC8;
+    --bg: #0B1018;
+    --sidebar: #111925;
+    --surface: #111925;
+    --surface2: #172131;
+    --border: #344256;
+    --primary: #60A5FA;
+    --action: #2563EB;
+    --accent: #38BDF8;
+    --text: #F1F5F9;
+    --muted: #A9B8CC;
+    --ok: #34D399;
+    --warn: #FBBF24;
+    --danger: #F87171;
+    --unavail: #94A3B8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background: radial-gradient(circle at top right, var(--surface2) 0%, var(--bg) 62%);
-    color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
   #splash {
     position: fixed; inset: 0; z-index: 9999;
-    background: radial-gradient(circle at center, rgba(10,14,28,0.45), rgba(5,8,18,0.96)),
+    background: radial-gradient(circle at center, rgba(11,16,24,0.55), rgba(6,10,16,0.97)),
                 url('/assets/splash_1280x720.jpg') center/cover no-repeat;
     display: flex; align-items: flex-end; justify-content: center; padding-bottom: 56px;
-    transition: opacity 0.55s ease, visibility 0.55s ease;
+    transition: opacity 0.45s ease, visibility 0.45s ease;
   }
   #splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
   .splash-card {
-    background: rgba(8,12,24,0.86); backdrop-filter: blur(18px);
-    border: 1px solid var(--primary); border-radius: 22px; padding: 22px 36px;
-    display: flex; align-items: center; gap: 22px;
-    box-shadow: 0 24px 64px rgba(0,0,0,0.75);
+    background: rgba(17,25,37,0.92); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); border-radius: 18px; padding: 20px 32px;
+    display: flex; align-items: center; gap: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.75);
   }
-  .splash-card img { width: 78px; height: 78px; border-radius: 18px; border: 1px solid var(--primary); }
-  .s-bar { width: 320px; height: 6px; background: rgba(255,255,255,0.12); border-radius: 99px; margin-top: 12px; overflow: hidden; }
-  .s-bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width 0.2s; }
+  .splash-card img { width: 68px; height: 68px; border-radius: 14px; border: 1px solid var(--primary); }
+  .s-bar { width: 280px; height: 5px; background: rgba(255,255,255,0.1); border-radius: 99px; margin-top: 10px; overflow: hidden; }
+  .s-bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, var(--action), var(--primary)); transition: width 0.2s; }
 
   header {
-    height: 60px; background: rgba(10,14,28,0.88); backdrop-filter: blur(12px);
-    border-bottom: 1px solid rgba(255,255,255,0.1);
+    height: 56px; background: var(--sidebar); border-bottom: 1px solid var(--border);
     display: flex; align-items: center; justify-content: space-between; padding: 0 18px; flex-shrink: 0;
   }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .brand img { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--primary); }
-  .brand h1 { font-size: 16px; font-weight: 800; }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); }
+  .brand h1 { font-size: 15px; font-weight: 700; color: var(--text); }
   .brand small { display: block; font-size: 11px; color: var(--muted); }
-  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-  .tab {
-    background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid rgba(255,255,255,0.12);
-    padding: 7px 13px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer;
-  }
-  .tab.active { background: var(--primary); color: #060912; border-color: transparent; }
-  .os-pill { background: rgba(255,255,255,0.07); border: 1px solid var(--primary); color: var(--primary); padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .pill { background: var(--surface2); border: 1px solid var(--border); color: var(--primary); padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+  .pill.safe { border-color: rgba(52,211,153,0.4); color: var(--ok); background: rgba(52,211,153,0.1); }
 
-  main { flex: 1; overflow-y: auto; padding: 20px; }
-  .wrap { max-width: 1240px; margin: 0 auto; }
+  .shell { flex: 1; display: flex; min-height: 0; }
+  aside {
+    width: 230px; background: var(--sidebar); border-right: 1px solid var(--border);
+    padding: 14px 10px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .nav-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--unavail); padding: 8px 10px 4px; font-weight: 700; }
+  .nav-btn {
+    width: 100%; text-align: left; background: transparent; color: var(--muted);
+    border: 1px solid transparent; padding: 9px 12px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+  .nav-btn.active { background: rgba(37,99,235,0.2); border-color: rgba(96,165,250,0.45); color: var(--text); }
+
+  main { flex: 1; overflow-y: auto; padding: 18px 22px; }
   .panel { display: none; }
   .panel.active { display: block; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 16px; }
-  .card {
-    background: linear-gradient(160deg, var(--surface), var(--surface2));
-    border: 1px solid rgba(255,255,255,0.1); border-radius: 15px; padding: 16px;
-  }
-  .card h3 { font-size: 14px; color: var(--primary); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-  .metric { font-size: 28px; font-weight: 800; color: var(--text); }
-  .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .kpi .k-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi .k-val { font-size: 24px; font-weight: 800; margin-top: 4px; color: var(--text); }
+  .kpi .k-val.danger { color: var(--danger); }
+  .kpi .k-val.ok { color: var(--ok); }
+
+  .split { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; align-items: start; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .card h3 { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .sub { font-size: 12px; color: var(--muted); }
   .btn {
-    background: var(--primary); color: #060912; border: none; padding: 8px 14px;
-    border-radius: 10px; font-weight: 800; font-size: 12px; cursor: pointer;
+    background: var(--action); color: #FFFFFF; border: 1px solid rgba(96,165,250,0.4);
+    padding: 7px 13px; border-radius: 9px; font-weight: 700; font-size: 12px; cursor: pointer;
   }
-  .btn.alt { background: var(--accent); color: #060912; }
-  .btn.ghost { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.15); }
-  input, select, textarea {
-    background: rgba(5,8,18,0.75); border: 1px solid rgba(255,255,255,0.18);
-    color: var(--text); padding: 9px 12px; border-radius: 10px; font-size: 13px; width: 100%;
+  .btn:hover { filter: brightness(1.1); }
+  .btn.ghost { background: var(--surface2); color: var(--text); border-color: var(--border); }
+
+  input, select {
+    background: #080C14; border: 1px solid var(--border); color: var(--text);
+    padding: 9px 12px; border-radius: 9px; font-size: 13px; width: 100%;
   }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.07); }
-  th { color: var(--primary); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; }
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; background: rgba(255,255,255,0.1); color: var(--primary); }
-  .badge.ok { background: rgba(16,185,129,0.2); color: #34D399; }
-  .badge.warn { background: rgba(245,158,11,0.2); color: #FBBF24; }
-  pre { background: rgba(0,0,0,0.45); padding: 12px; border-radius: 10px; font-size: 12px; overflow-x: auto; color: #D1E7FF; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid rgba(52,66,86,0.55); }
+  th { color: var(--primary); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+  tbody tr { cursor: pointer; transition: background 0.12s; }
+  tbody tr:hover { background: rgba(96,165,250,0.08); }
+  tbody tr.selected { background: rgba(37,99,235,0.18); }
+
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+  .badge.ok { background: rgba(52,211,153,0.16); color: var(--ok); border: 1px solid rgba(52,211,153,0.4); }
+  .badge.danger { background: rgba(248,113,113,0.18); color: var(--danger); border: 1px solid rgba(248,113,113,0.5); }
+  .badge.warn { background: rgba(251,191,36,0.16); color: var(--warn); border: 1px solid rgba(251,191,36,0.45); }
+  .badge.unavail { background: rgba(148,163,184,0.15); color: var(--unavail); border: 1px solid rgba(148,163,184,0.35); }
+  .code-cell { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: #CBD5E1; }
+  .code-cell.unavail { color: var(--unavail); font-style: italic; }
+  .kv { display: grid; grid-template-columns: 120px 1fr; gap: 8px; font-size: 12.5px; margin-bottom: 8px; }
+  .kv .k { color: var(--muted); }
+  .kv .v { color: var(--text); word-break: break-all; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .alert-danger { background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.45); color: #FECACA; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.5; margin-top: 10px; }
+  pre { background: #080C14; border: 1px solid var(--border); padding: 12px; border-radius: 10px; font-size: 12px; overflow-x: auto; color: #E2E8F0; line-height: 1.5; }
+  .grid-os { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  body, td, th, .stat, .metric, .badge, .pill, .mono { font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -90,8 +126,8 @@
   <div class="splash-card">
     <img src="/assets/icon_256.png" alt="Icon">
     <div>
-      <div style="font-size:24px;font-weight:800;">Boot It Back — BootForge USB</div>
-      <div style="font-size:12px;color:var(--muted);margin-top:3px;">Cross-Platform Read-Only USB Forensics, Recovery & Bootable Media Workbench</div>
+      <div style="font-size:20px;font-weight:800;">Boot It Back — BootForge USB</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:3px;">Read-Only USB Forensics, Descriptor Inspector &amp; Media Integrity</div>
       <div class="s-bar"><div id="sbar"></div></div>
     </div>
   </div>
@@ -100,50 +136,174 @@
 <header>
   <div class="brand">
     <img src="/assets/icon_256.png" alt="Icon">
-    <div><h1>Boot It Back — BootForge USB</h1><small>v0.9.3 • Windows WMI + macOS IOKit + Linux udev/lsblk</small></div>
+    <div>
+      <h1>Boot It Back — BootForge USB</h1>
+      <small>v1.1.0 • Strict Read-Only Forensic Core (ZIES Verified Status Semantics)</small>
+    </div>
   </div>
-  <div class="tabs">
-      <button class="tab active" onclick="openTab('usb',this)">Read-Only USB Tree</button>
-      <button class="tab" onclick="openTab('vol',this)">Volumes &amp; Media</button>
-      <button class="tab" onclick="openTab('hash',this)">Image Forensic Hash</button>
-      <button class="tab" onclick="openTab('os',this)">OS Exclusive</button></div>
-  <div class="os-pill" id="os-pill">WINDOWS EDITION</div>
+  <div class="header-right">
+    <span class="pill safe">READ-ONLY SAFE MODE</span>
+    <span class="pill" id="os-pill">WINDOWS EDITION</span>
+  </div>
 </header>
 
-<main><div class="wrap">
-      <section id="tab-usb" class="panel active">
+<div class="shell">
+  <aside>
+    <div class="nav-label">Diagnostics</div>
+    <button class="nav-btn active" onclick="openTab('usb',this)"><span>USB Bus &amp; Inspector</span><span class="badge unavail" id="nav-usb-cnt">0</span></button>
+    <button class="nav-btn" onclick="openTab('vol',this)"><span>Volumes &amp; Drives</span><span class="badge unavail" id="nav-vol-cnt">0</span></button>
+    <div class="nav-label">Recovery &amp; Verification</div>
+    <button class="nav-btn" onclick="openTab('hash',this)"><span>Image SHA-256 Verify</span></button>
+    <button class="nav-btn" onclick="openTab('efi',this)"><span>EFI &amp; BootCamp Status</span></button>
+    <div class="nav-label">Platform Parity</div>
+    <button class="nav-btn" onclick="openTab('os',this)"><span>OS Capabilities</span></button>
+  </aside>
+
+  <main>
+    <section id="tab-usb" class="panel active">
+      <div class="kpi-row">
+        <div class="kpi"><div class="k-label">Enumerated USB Devices</div><div class="k-val" id="kpi-total">--</div></div>
+        <div class="kpi"><div class="k-label">Healthy (OK)</div><div class="k-val ok" id="kpi-ok">--</div></div>
+        <div class="kpi"><div class="k-label">Fault / Driver Error</div><div class="k-val danger" id="kpi-err">--</div></div>
+        <div class="kpi"><div class="k-label">Policy Mode</div><div class="k-val" style="font-size:15px;margin-top:9px;color:var(--ok);">Read-Only Verified</div></div>
+      </div>
+
+      <div class="split">
         <div class="card">
-          <h3>Forensic USB Enumeration (Read-Only Core) <button class="btn" onclick="scanAll()">Rescan Bus</button></h3>
-          <div class="sub" id="bf-be" style="margin-bottom:10px;"></div>
-          <table><thead><tr><th>Device</th><th>VID:PID</th><th>Manufacturer</th><th>Class</th><th>Status</th></tr></thead><tbody id="bf-usb"></tbody></table>
+          <h3>
+            <span>USB Bus Inventory (Click a device to inspect)</span>
+            <span style="display:flex;gap:8px;align-items:center;">
+              <input id="usb-filter" placeholder="Filter devices..." oninput="renderUsbTable()" style="width:180px;padding:6px 10px;font-size:12px;">
+              <button class="btn" onclick="scanAll()">Rescan Bus</button>
+            </span>
+          </h3>
+          <div class="sub" id="bf-be" style="margin-bottom:10px;">Scanning Windows USB PnP tree...</div>
+          <table>
+            <thead><tr><th>Device Name</th><th>VID:PID</th><th>Class</th><th>Status</th></tr></thead>
+            <tbody id="bf-usb"></tbody>
+          </table>
         </div>
-      </section>
-      <section id="tab-vol" class="panel">
+
         <div class="card">
-          <h3>Logical Volumes &amp; Block Devices</h3>
-          <table><thead><tr><th>Drive</th><th>Label</th><th>FileSystem</th><th>Size (GB)</th><th>Free (GB)</th></tr></thead><tbody id="bf-vol"></tbody></table>
+          <h3>Descriptor &amp; Health Inspector</h3>
+          <div id="usb-inspector">
+            <div class="sub">Select any enumerated USB device on the left to inspect its VID/PID, PnP Instance ID, manufacturer, and health state.</div>
+          </div>
         </div>
-      </section>
-      <section id="tab-hash" class="panel">
-        <div class="card">
-          <h3>Bootable Image SHA-256 &amp; Authenticode Preflight</h3>
-          <div style="display:flex;gap:10px;"><input id="bf-path" placeholder="Path to .iso / .img / .efi artifact"><button class="btn" onclick="verifyMedia()">Compute Forensic Hash</button></div>
-          <pre id="bf-out" style="margin-top:12px;">Zero-write forensic verification ready.</pre>
+      </div>
+    </section>
+
+    <section id="tab-vol" class="panel">
+      <div class="card">
+        <h3>Logical Volumes &amp; Block Devices <button class="btn" onclick="scanAll()">Refresh Volumes</button></h3>
+        <table>
+          <thead><tr><th>Drive</th><th>Volume Label</th><th>FileSystem</th><th>Total (GB)</th><th>Free (GB)</th></tr></thead>
+          <tbody id="bf-vol"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-hash" class="panel">
+      <div class="card">
+        <h3>Bootable Image SHA-256 &amp; Authenticode Preflight</h3>
+        <div class="sub" style="margin-bottom:10px;">Verify ISO, IMG, DMG, or EFI artifacts cryptographically before any recovery operation. Zero disk writes performed.</div>
+        <div style="display:flex;gap:10px;">
+          <input id="bf-path" placeholder="Full path to .iso / .img / .efi artifact (e.g. C:\Users\...\ubuntu.iso)">
+          <button class="btn" onclick="verifyMedia()">Compute Forensic Hash</button>
         </div>
-      </section>
-      <section id="tab-os" class="panel"><div class="grid" id="os-grid"></div></section></div></main>
+        <pre id="bf-out" style="margin-top:12px;">Enter an image file path and click Compute Forensic Hash.</pre>
+      </div>
+    </section>
+
+    <section id="tab-efi" class="panel">
+      <div class="card">
+        <h3>BootCamp Revival &amp; EFI Repair Safety Posture</h3>
+        <div class="sub" style="line-height:1.65;">
+          On Windows, Boot It Back runs in <strong>strict read-only forensic inspection mode</strong> by default to prevent accidental writes to the active Windows system drive.<br><br>
+          &bull; <strong>Available now:</strong> Live WMI USB tree enumeration, fault/driver error surfacing, volume inspection, and cryptographic SHA-256 image verification.<br>
+          &bull; <strong>Gated (requires explicit macOS BootItBack / PhoenixCore hardware qualification):</strong> Destructive USB flashing, EFI partition modification, and BootCamp GPT writing.
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-os" class="panel"><div class="grid-os" id="os-grid"></div></section>
+  </main>
+</div>
 
 <script>
 (function(){
-  let p = 18; const b = document.getElementById('sbar');
-  const iv = setInterval(()=>{ p = Math.min(100, p+24); b.style.width = p+'%'; if(p>=100){ clearInterval(iv); setTimeout(()=>document.getElementById('splash').classList.add('hide'), 280); }}, 120);
+  let p = 20; const b = document.getElementById('sbar');
+  const iv = setInterval(()=>{ p = Math.min(100, p+26); b.style.width = p+'%'; if(p>=100){ clearInterval(iv); setTimeout(()=>document.getElementById('splash').classList.add('hide'), 240); }}, 110);
 })();
+
+let usbDevices = [];
+let selectedIdx = -1;
 
 function openTab(id, btn){
   document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
   document.getElementById('tab-'+id).classList.add('active');
-  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
   if(btn) btn.classList.add('active');
+}
+
+function statusClass(raw){
+  const s = String(raw || '').trim().toLowerCase();
+  if(s === 'ok' || s === 'healthy' || s === 'ready') return 'ok';
+  if(s === 'error' || s === 'degraded' || s === 'failed' || s === 'lost') return 'danger';
+  if(s === 'warning' || s === 'pred fail' || s === 'starting') return 'warn';
+  return 'unavail';
+}
+
+function formatVidPid(d){
+  const v = d.vid && d.vid !== 'null' ? d.vid : null;
+  const p = d.pid && d.pid !== 'null' ? d.pid : null;
+  if(!v && !p) return { text: 'Unavailable', unavail: true };
+  return { text: `${v || '----'}:${p || '----'}`, unavail: false };
+}
+
+function renderUsbTable(){
+  const q = (document.getElementById('usb-filter').value || '').toLowerCase().trim();
+  const rows = usbDevices.map((x, idx) => ({ x, idx })).filter(({x}) => {
+    if(!q) return true;
+    return JSON.stringify(x).toLowerCase().includes(q);
+  });
+  document.getElementById('bf-usb').innerHTML = rows.map(({x, idx}) => {
+    const vp = formatVidPid(x);
+    const st = x.status || 'Unknown';
+    const cls = statusClass(st);
+    const sel = idx === selectedIdx ? 'selected' : '';
+    return `<tr class="${sel}" onclick="selectDevice(${idx})">
+      <td><strong>${x.name || 'Unnamed USB Device'}</strong><div class="sub">${x.manufacturer || 'Manufacturer unavailable'}</div></td>
+      <td><span class="code-cell ${vp.unavail ? 'unavail' : ''}">${vp.text}</span></td>
+      <td>${x.class || 'Unavailable'}</td>
+      <td><span class="badge ${cls}">${st}</span></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="4" class="sub">No matching USB devices.</td></tr>';
+}
+
+function selectDevice(idx){
+  selectedIdx = idx;
+  renderUsbTable();
+  const d = usbDevices[idx];
+  if(!d) return;
+  const vp = formatVidPid(d);
+  const st = d.status || 'Unknown';
+  const cls = statusClass(st);
+  let guidance = '';
+  if(cls === 'danger'){
+    guidance = `<div class="alert-danger"><strong>Hardware / Driver Error Reported by Windows PnP (${st}):</strong><br>This device failed enumeration or lacks a healthy driver binding. Verify the USB cable/port, check Windows Device Manager error code, or install the vendor USB driver (e.g., Samsung / Android WinUSB) before attempting diagnostics.</div>`;
+  }
+  document.getElementById('usb-inspector').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <strong style="font-size:14px;">${d.name || 'USB Device'}</strong>
+      <span class="badge ${cls}">${st}</span>
+    </div>
+    <div class="kv"><div class="k">VID:PID</div><div class="v">${vp.text}</div></div>
+    <div class="kv"><div class="k">Manufacturer</div><div class="v">${d.manufacturer || 'Unavailable'}</div></div>
+    <div class="kv"><div class="k">Device Class</div><div class="v">${d.class || 'Unavailable'}</div></div>
+    <div class="kv"><div class="k">PnP Instance ID</div><div class="v">${d.pnp_id || 'Unavailable'}</div></div>
+    ${guidance}
+  `;
 }
 
 async function loadOsParity(containerId){
@@ -154,24 +314,48 @@ async function loadOsParity(containerId){
   const caps = p.exclusive_capabilities || {};
   el.innerHTML = ['windows','macos','linux'].map(k=>`
     <div class="card">
-      <h3>${k.toUpperCase()} <span class="badge ${p.os===k?'ok':''}">${p.os===k?'ACTIVE HOST':'PARITY TARGET'}</span></h3>
+      <h3>${k.toUpperCase()} <span class="badge ${p.os===k?'ok':'unavail'}">${p.os===k?'ACTIVE HOST':'PARITY TARGET'}</span></h3>
       <div class="sub" style="line-height:1.65;">${(caps[k]||[]).map(c=>'&bull; '+c).join('<br>')}</div>
     </div>`).join('');
 }
 
-    async function scanAll(){
-      const d = await (await fetch('/api/forensic-scan')).json();
-      document.getElementById('bf-be').textContent = (d.usb?.backend || '') + ' • Policy: ' + d.policy;
-      document.getElementById('bf-usb').innerHTML = (d.usb?.devices||[]).map(x=>`<tr><td><b>${x.name}</b></td><td><code>${x.vid}:${x.pid}</code></td><td>${x.manufacturer||''}</td><td>${x.class}</td><td><span class="badge ok">${x.status}</span></td></tr>`).join('');
-      document.getElementById('bf-vol').innerHTML = (d.storage?.volumes||[]).map(v=>`<tr><td><b>${v.DeviceID}</b></td><td>${v.VolumeName||'(Unlabeled)'}</td><td>${v.FileSystem||''}</td><td>${v.size_gb}</td><td>${v.free_gb}</td></tr>`).join('');
-    }
-    async function verifyMedia(){
-      const path = document.getElementById('bf-path').value.trim();
-      if(!path) return;
-      const r = await (await fetch('/api/verify-media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})})).json();
-      document.getElementById('bf-out').textContent = JSON.stringify(r, null, 2);
-    }
-    scanAll(); loadOsParity('os-grid');
+async function scanAll(){
+  const d = await (await fetch('/api/forensic-scan')).json();
+  usbDevices = d.usb?.devices || [];
+  const okCnt = usbDevices.filter(x => statusClass(x.status) === 'ok').length;
+  const errCnt = usbDevices.filter(x => statusClass(x.status) === 'danger').length;
+  document.getElementById('kpi-total').textContent = usbDevices.length;
+  document.getElementById('kpi-ok').textContent = okCnt;
+  document.getElementById('kpi-err').textContent = errCnt;
+  document.getElementById('nav-usb-cnt').textContent = usbDevices.length;
+  document.getElementById('bf-be').textContent = (d.usb?.backend || 'Windows WMI') + ' • Policy: ' + (d.policy || 'read-only');
+
+  // Auto-highlight any Error device first so faults are never hidden
+  const firstErr = usbDevices.findIndex(x => statusClass(x.status) === 'danger');
+  selectedIdx = firstErr >= 0 ? firstErr : (usbDevices.length ? 0 : -1);
+  renderUsbTable();
+  if(selectedIdx >= 0) selectDevice(selectedIdx);
+
+  const vols = d.storage?.volumes || [];
+  document.getElementById('nav-vol-cnt').textContent = vols.length;
+  document.getElementById('bf-vol').innerHTML = vols.map(v=>`<tr>
+    <td><strong>${v.DeviceID}</strong></td>
+    <td>${v.VolumeName || 'Unavailable'}</td>
+    <td>${v.FileSystem || 'Unavailable'}</td>
+    <td class="code-cell">${v.size_gb}</td>
+    <td class="code-cell">${v.free_gb}</td>
+  </tr>`).join('') || '<tr><td colspan="5" class="sub">No logical volumes reported.</td></tr>';
+}
+
+async function verifyMedia(){
+  const path = document.getElementById('bf-path').value.trim();
+  if(!path) return;
+  document.getElementById('bf-out').textContent = 'Computing SHA-256 and verifying signature...';
+  const r = await (await fetch('/api/verify-media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})})).json();
+  document.getElementById('bf-out').textContent = JSON.stringify(r, null, 2);
+}
+
+scanAll(); loadOsParity('os-grid');
 </script>
 </body>
 </html>

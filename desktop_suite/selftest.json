@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "app": "Boot It Back (BootForge USB)",
+  "slug": "boot-it-back",
+  "os": "windows",
+  "html_bytes": 19166,
+  "icon_bundled": true,
+  "splash_bundled": true,
+  "health": {
+    "app": "Boot It Back (BootForge USB)",
+    "mode": "READ_ONLY_FORENSIC",
+    "ok": true
+  },
+  "verified_at": "2026-11-28T21:03:15.848491+00:00"
+}
