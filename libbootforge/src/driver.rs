@@ -162,7 +162,20 @@ impl DriverInspector for LinuxDriverInspector {
                     message: Some("permission denied while reading Linux USB sysfs".into()),
                 });
             }
-            Err(_) => return Ok(DriverReport::unknown()),
+            Err(error) => {
+                // Any other I/O failure (most commonly: no /sys/bus/usb/devices at all, e.g.
+                // no sysfs mounted, a minimal container, or a non-Linux environment reached via
+                // a cfg mismatch) must still carry an explicit, evidence-backed message rather
+                // than silently degrading to a contentless DriverReport::unknown(). This keeps
+                // faith with this module's own design contract: "Missing evidence remains
+                // explicit." It mirrors how WindowsDriverInspector/MacOsDriverInspector/
+                // ArcwyreDriverInspector already report their own "cannot determine" cases via
+                // unknown_native_report, rather than a bare None message.
+                return Ok(unknown_native_report(
+                    self.backend(),
+                    &format!("Linux USB sysfs inspection failed: {error}"),
+                ));
+            }
         };
 
         for entry in entries.flatten() {
@@ -335,5 +348,26 @@ mod tests {
             .expect("adapter must return an honest report");
         assert_eq!(report.backend, DriverBackend::WindowsSetupApi);
         assert_eq!(report.state, DriverState::Unknown);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_backend_reports_an_explicit_message_when_sysfs_is_unreadable() {
+        // Regression test: environments with no USB subsystem at all (containers, chroots,
+        // CI sandboxes without /sys/bus/usb/devices mounted) must never silently degrade to a
+        // contentless DriverReport::unknown() with message: None. Every "I could not determine
+        // driver state" branch in this module must carry an explicit, human-readable reason,
+        // matching the WindowsDriverInspector/MacOsDriverInspector/ArcwyreDriverInspector
+        // pattern above. This previously failed whenever /sys/bus/usb/devices did not exist,
+        // because the `Err(_) => DriverReport::unknown()` arm discarded the real I/O error.
+        let report = LinuxDriverInspector
+            .inspect(&fixture(DevicePlatform::Android))
+            .expect("adapter must return an honest report even without a USB subsystem");
+        // Whatever Linux USB sysfs state this host happens to have (present, absent, or
+        // permission-denied), the report must always explain itself.
+        assert!(
+            report.message.is_some(),
+            "LinuxDriverInspector must never return a report with no explanatory message"
+        );
     }
 }
