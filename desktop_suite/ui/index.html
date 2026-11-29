@@ -138,7 +138,7 @@
     <img src="/assets/icon_256.png" alt="Icon">
     <div>
       <h1>Boot It Back — BootForge USB</h1>
-      <small>v1.1.0 • Strict Read-Only Forensic Core (ZIES Verified Status Semantics)</small>
+      <small>v1.2.0 • Forensic USB R3 Descriptor &amp; Anomaly Metrics (Read-Only Safe Mode)</small>
     </div>
   </div>
   <div class="header-right">
@@ -165,7 +165,7 @@
         <div class="kpi"><div class="k-label">Enumerated USB Devices</div><div class="k-val" id="kpi-total">--</div></div>
         <div class="kpi"><div class="k-label">Healthy (OK)</div><div class="k-val ok" id="kpi-ok">--</div></div>
         <div class="kpi"><div class="k-label">Fault / Driver Error</div><div class="k-val danger" id="kpi-err">--</div></div>
-        <div class="kpi"><div class="k-label">Policy Mode</div><div class="k-val" style="font-size:15px;margin-top:9px;color:var(--ok);">Read-Only Verified</div></div>
+        <div class="kpi"><div class="k-label">R3 Anomaly Flags</div><div class="k-val" id="kpi-r3" style="color:var(--warn);">--</div></div>
       </div>
 
       <div class="split">
@@ -237,6 +237,7 @@
 })();
 
 let usbDevices = [];
+let r3Report = null;
 let selectedIdx = -1;
 
 function openTab(id, btn){
@@ -293,6 +294,14 @@ function selectDevice(idx){
   if(cls === 'danger'){
     guidance = `<div class="alert-danger"><strong>Hardware / Driver Error Reported by Windows PnP (${st}):</strong><br>This device failed enumeration or lacks a healthy driver binding. Verify the USB cable/port, check Windows Device Manager error code, or install the vendor USB driver (e.g., Samsung / Android WinUSB) before attempting diagnostics.</div>`;
   }
+  const r3Dev = r3Report?.devices?.[idx];
+  const r3Findings = r3Dev?.findings || [];
+  const r3Html = r3Findings.length
+    ? `<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+        <div class="k-label" style="font-size:11px;color:var(--primary);font-weight:700;margin-bottom:6px;">R3 PASSIVE ANOMALY FINDINGS (EVIDENCE, NOT CERTAINTY)</div>
+        ${r3Findings.map(f => `<div style="margin-bottom:6px;font-size:12px;"><span class="badge ${f.severity==='Medium'?'danger':f.severity==='Low'?'warn':'unavail'}">${f.kind} (${f.confidence_percent}%)</span> <span class="sub">${(f.evidence||[]).join('; ')}</span></div>`).join('')}
+      </div>`
+    : `<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;"><span class="badge ok">No R3 Descriptor Anomalies Flagged</span></div>`;
   document.getElementById('usb-inspector').innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <strong style="font-size:14px;">${d.name || 'USB Device'}</strong>
@@ -302,7 +311,10 @@ function selectDevice(idx){
     <div class="kv"><div class="k">Manufacturer</div><div class="v">${d.manufacturer || 'Unavailable'}</div></div>
     <div class="kv"><div class="k">Device Class</div><div class="v">${d.class || 'Unavailable'}</div></div>
     <div class="kv"><div class="k">PnP Instance ID</div><div class="v">${d.pnp_id || 'Unavailable'}</div></div>
+    <div class="kv"><div class="k">R3 Composite</div><div class="v">${r3Dev?.composite ? 'Yes (Multi-Interface)' : 'Single-Function'}</div></div>
+    <div class="kv"><div class="k">Snapshot SHA</div><div class="v">${(r3Report?.metrics?.snapshot_sha256 || '').slice(0, 16) || '—'}</div></div>
     ${guidance}
+    ${r3Html}
   `;
 }
 
@@ -322,13 +334,16 @@ async function loadOsParity(containerId){
 async function scanAll(){
   const d = await (await fetch('/api/forensic-scan')).json();
   usbDevices = d.usb?.devices || [];
+  r3Report = d.r3 || null;
   const okCnt = usbDevices.filter(x => statusClass(x.status) === 'ok').length;
   const errCnt = usbDevices.filter(x => statusClass(x.status) === 'danger').length;
   document.getElementById('kpi-total').textContent = usbDevices.length;
   document.getElementById('kpi-ok').textContent = okCnt;
   document.getElementById('kpi-err').textContent = errCnt;
+  const r3El = document.getElementById('kpi-r3');
+  if (r3El) r3El.textContent = r3Report ? `${r3Report.metrics.flagged_devices} (${r3Report.metrics.composite_devices} comp)` : '0';
   document.getElementById('nav-usb-cnt').textContent = usbDevices.length;
-  document.getElementById('bf-be').textContent = (d.usb?.backend || 'Windows WMI') + ' • Policy: ' + (d.policy || 'read-only');
+  document.getElementById('bf-be').textContent = (d.usb?.backend || 'Windows WMI') + ' • Policy: ' + (d.policy || 'read-only') + (r3Report ? ' • R3 SHA: ' + r3Report.metrics.snapshot_sha256.slice(0, 12) : '');
 
   // Auto-highlight any Error device first so faults are never hidden
   const firstErr = usbDevices.findIndex(x => statusClass(x.status) === 'danger');
