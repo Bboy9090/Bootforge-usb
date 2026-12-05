@@ -27,6 +27,7 @@ pub mod recovery_safety;
 pub mod session;
 pub mod topology;
 pub mod types;
+pub mod windows_backup;
 
 pub mod descriptors;
 pub mod device;
@@ -88,6 +89,11 @@ pub fn scan_devices_json() -> Result<String> {
 pub fn scan_topology() -> Result<TopologySnapshot> {
     Ok(TopologySnapshot::from_devices(&scan_devices()?))
 }
+
+pub use windows_backup::{
+    discover_windows_backups, BackupArtifact, BackupKind, DiscoveryReport, DiskFormat, Integrity,
+    VirtualDiskInfo,
+};
 
 #[cfg(test)]
 mod tests {
