@@ -1,0 +1,14 @@
+firmware=/usr/share/OVMF/OVMF_CODE_4M.fd sha256=ad23261d43116abc3747d59a7837fbf578c9586a8993f4eeba064cd07eccb083
+efi_payload sha256=d687cb62fc08f98c5a6486339e3bff0332009f40415f4877e38a1218a8b63ab3
+PASS readback: payload hash matches
+image_pre_boot sha256=1e456d07b82c92dee615a360714f9f3a7ec26f8c856ca235ac981421b98632ce
+PASS boot: QEMU+OVMF executed payload (marker found)
+PASS image unchanged by boot (snapshot=on)
+REFUSED: /dev/null is not a regular file
+PASS neg1: char device /dev/null refused
+REFUSED: /tmp/outside.img outside evidence dir
+PASS neg1b: path outside evidence dir refused
+PASS neg2: readback hash mismatch detects interrupted write
+PASS neg3: truncated image did not emit marker
+interrupted_image sha256=698422cf979e3ead8901c3b14023d6aeee667827b781f9b888620f87ef09b06b
+RESULT: ALL PASS
