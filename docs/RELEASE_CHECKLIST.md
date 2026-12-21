@@ -55,7 +55,12 @@ cargo run --example list_devices
 - [ ] **Healthcheck**: `./scripts/healthcheck.sh` passes all checks
 - [ ] **Smoke Test**: `./scripts/smoke-test.sh` passes all builds
 - [ ] **USB Detection**: Detects at least one USB device on test machine
-- [ ] **Safe Mode**: Confirms no write operations are possible
+- [ ] **Safe Mode**: Independently confirms no write operations are possible
+
+Exit codes for the developer scripts: 0 = automated checks completed, 1 = failed,
+2 = incomplete or unverified. Neither an exit 0 nor binary string inspection
+satisfies the independent physical USB, safe-mode, native installation, or
+release gates.
 
 **Commands**:
 ```bash

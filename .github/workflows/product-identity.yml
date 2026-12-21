@@ -16,3 +16,7 @@ jobs:
           python-version: '3.12'
       - run: python scripts/verify_product_identity.py
       - run: python tests/test_product_identity.py -v
+      - name: Verify developer readiness receipt regressions (fixtures only)
+        run: |
+          python -m unittest discover -s tests -p test_readiness_scripts.py -v
+          python -m unittest discover -s tests -p test_desktop_readiness.py -v

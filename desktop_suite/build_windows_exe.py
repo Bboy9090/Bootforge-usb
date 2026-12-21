@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,7 @@ SPEC_DIR = SUITE_DIR / ".pyi_spec"
 SHARED_EXE_DIR = Path(r"C:\Users\hareb\Desktop\Bobbys-Apps\_Windows-EXEs")
 
 
-def verify_real_gui_window(exe_file: Path, expected_title_substr: str) -> dict:
+def verify_real_gui_window(exe_file: Path, expected_title: str) -> dict:
     """Actually launches the compiled .exe with NO flags (simulating double-click) and verifies a real visible window handle opens via Win32 EnumWindows."""
     import ctypes
     import ctypes.wintypes
@@ -43,9 +44,10 @@ def verify_real_gui_window(exe_file: Path, expected_title_substr: str) -> dict:
                 if length > 0:
                     buf = ctypes.create_unicode_buffer(length + 1)
                     GetWindowTextW(hwnd, buf, length + 1)
-                    result[0] = int(hwnd)
-                    result[1] = buf.value
-                    return False
+                    if buf.value == expected_title:
+                        result[0] = int(hwnd)
+                        result[1] = buf.value
+                        return False
             return True
 
         EnumWindows(_cb, 0)
@@ -67,14 +69,6 @@ def verify_real_gui_window(exe_file: Path, expected_title_substr: str) -> dict:
                     pids.update(c.pid for c in p.children(recursive=True))
                 except Exception:
                     pass
-                # Also match any spawned process with the exact exe name (PyInstaller --onefile)
-                try:
-                    ename = exe_file.name.lower()
-                    for p_it in psutil.process_iter(["pid", "name"]):
-                        if (p_it.info.get("name") or "").lower() == ename:
-                            pids.add(int(p_it.info["pid"]))
-                except Exception:
-                    pass
             hwnd, title = _find_window_for_pids(pids)
             if hwnd != 0:
                 found = {"opened": True, "title": title, "hwnd": hwnd}
@@ -83,9 +77,27 @@ def verify_real_gui_window(exe_file: Path, expected_title_substr: str) -> dict:
                 break
             time.sleep(0.25)
     finally:
-        subprocess.run(["taskkill", "/F", "/IM", exe_file.name], capture_output=True)
+        # Never terminate unrelated same-name processes on the host.
+        if proc.poll() is None:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
     return found
 
+
+
+def gui_verification_receipt(exe_file: Path, expected_title: str, headless: bool) -> dict:
+    """Report only verified visible windows belonging to this build's launched process."""
+    if headless:
+        return {"status": "skipped_headless_ci", "opened": False, "title": None, "hwnd": None}
+    result = verify_real_gui_window(exe_file, expected_title)
+    title, hwnd = result.get("title"), result.get("hwnd")
+    opened = (result.get("opened") is True and bool(expected_title) and title == expected_title
+              and type(hwnd) is int and hwnd > 0)
+    return {
+        "status": "passed" if opened else "failed",
+        "opened": opened,
+        "title": title,
+        "hwnd": hwnd,
+    }
 
 def build() -> Path:
     meta = json.loads((SUITE_DIR / "app_meta.json").read_text(encoding="utf-8"))
@@ -97,9 +109,6 @@ def build() -> Path:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     SPEC_DIR.mkdir(parents=True, exist_ok=True)
-
-    # Ensure no stale running process locks the target EXE
-    subprocess.run(["taskkill", "/F", "/IM", f"{exe_name}.exe"], capture_output=True)
 
     cmd = [
         sys.executable,
@@ -148,10 +157,6 @@ def build() -> Path:
     if not exe_file.exists():
         raise FileNotFoundError(f"Expected built exe not found: {exe_file}")
 
-    if SHARED_EXE_DIR.parent.exists():
-        SHARED_EXE_DIR.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(exe_file, SHARED_EXE_DIR / exe_file.name)
-
     shutil.rmtree(WORK_DIR, ignore_errors=True)
     shutil.rmtree(SPEC_DIR, ignore_errors=True)
 
@@ -162,23 +167,24 @@ def build() -> Path:
     if res.returncode != 0 or not test_out.exists():
         raise RuntimeError(f"Self-test FAILED for {exe_name}.exe (rc={res.returncode})")
     data = json.loads(test_out.read_text(encoding="utf-8"))
-    if not data.get("ok"):
+    if data.get("ok") is not True:
         raise RuntimeError(f"Self-test reported ok=False for {exe_name}.exe: {data}")
 
-    # 2. REAL GUI WINDOW VERIFICATION (locally when not running in headless CI)
-    import os
-    if os.environ.get("CI", "").lower() == "true":
-        gui = {"opened": True, "title": "CI-headless-skipped", "hwnd": -1}
-        data["gui_window_verified"] = gui
-        test_out.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        print(f"[VERIFIED CI] {exe_file.name} ({exe_file.stat().st_size // (1024*1024)} MB) | self-test PASSED")
+    # 2. GUI window verification is a separate gate from the headless self-test.
+    headless = os.environ.get("CI", "").lower() == "true"
+    gui = gui_verification_receipt(exe_file, meta["title"], headless)
+    data["gui_window_verified"] = gui
+    test_out.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    if headless:
+        print(f"[HEADLESS SELF-TEST PASSED; GUI NOT VERIFIED] {exe_file.name}")
+    elif not gui["opened"]:
+        raise RuntimeError(f"Expected visible GUI window not verified for {exe_name}.exe")
     else:
-        gui = verify_real_gui_window(exe_file, meta.get("title", ""))
-        data["gui_window_verified"] = gui
-        test_out.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        if not gui["opened"]:
-            raise RuntimeError(f"GUI window FAILED to open for {exe_name}.exe! See %APPDATA%\\BobbysNextWaveApps\\{meta['slug']}\\launch.log")
-        print(f"[VERIFIED + GUI OPENED] {exe_file.name} ({exe_file.stat().st_size // (1024*1024)} MB) | Window='{gui['title']}' (HWND={gui['hwnd']})")
+        # Copy only after the actual GUI gate passes; headless CI is not a release.
+        if SHARED_EXE_DIR.parent.exists():
+            SHARED_EXE_DIR.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(exe_file, SHARED_EXE_DIR / exe_file.name)
+        print(f"[SELF-TEST + GUI WINDOW OBSERVED] {exe_file.name} | Window='{gui['title']}' (HWND={gui['hwnd']})")
     return exe_file
 
 
