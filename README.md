@@ -161,12 +161,18 @@ See `packaging/README.md` for platform-specific packaging instructions:
 ## Health Checks
 
 ```bash
-# Verify USB detection and safe mode
+# Check local build, CLI device report, and advisory binary strings
 ./scripts/healthcheck.sh
 
 # Run smoke tests (build + entrypoints)
 ./scripts/smoke-test.sh
 ```
+
+Both scripts return 0 only for completed automated checks, 1 for failed checks,
+and 2 for incomplete or unverified checks. An empty USB report does not establish
+physical-device detection. Binary string inspection is heuristic only. Neither
+script verifies a native installed artifact, proves read-only safety, or certifies
+a release; independent hardware and safety checks remain required.
 
 ## Documentation
 

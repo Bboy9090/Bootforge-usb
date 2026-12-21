@@ -120,12 +120,9 @@ This policy is permanent and non-negotiable for all BootForge versions.
    - Log entries are immutable (hash-chained SHA256)
 
 2. **Health Check Script**:
-   ```bash
-   # scripts/healthcheck.sh verifies:
-   - USB devices detected (read success)
-   - No write capability compiled into binary
-   - Audit logs contain only read operations
-   ```
+   - `scripts/healthcheck.sh` checks the local build, CLI USB report, advisory binary strings, and nonempty audit-logging service tests.
+   - Empty or inconclusive observations remain unverified. Binary string matches require manual review; their absence does not establish safety.
+   - A successful developer health check does not establish independent physical USB detection, exclusive read-only behavior, or the content of real audit logs. Those require separate release evidence.
 
 3. **Integration Tests**:
    ```rust

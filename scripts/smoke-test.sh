@@ -13,11 +13,14 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo ""
 
 # Change to project root
-cd "$PROJECT_ROOT"
+cd "$PROJECT_ROOT" || exit 1
+# shellcheck source=readiness_helpers.sh
+source "$SCRIPT_DIR/readiness_helpers.sh" || exit 1
 
 # Track test results
 TESTS_PASSED=0
 TESTS_FAILED=0
+TESTS_UNVERIFIED=0
 
 # Color codes
 RED='\033[0;31m'
@@ -35,8 +38,9 @@ fail() {
     ((TESTS_FAILED++))
 }
 
-warn() {
-    echo -e "${YELLOW}⚠${NC} $1"
+unverified() {
+    echo -e "${YELLOW}⚠ UNVERIFIED:${NC} $1"
+    ((TESTS_UNVERIFIED++))
 }
 
 # Test 1: Workspace builds
@@ -94,7 +98,7 @@ for example in libbootforge/examples/*.rs; do
 done
 
 if [ $EXAMPLES_TOTAL -eq 0 ]; then
-    warn "No examples found"
+    unverified "No examples found; example build coverage not established"
 elif [ $EXAMPLES_PASSED -eq $EXAMPLES_TOTAL ]; then
     pass "All $EXAMPLES_TOTAL examples build successfully"
 else
@@ -104,7 +108,7 @@ fi
 # Test 6: Unit tests
 echo ""
 echo "6. Running unit tests..."
-if cargo test --lib --workspace --quiet; then
+if run_nonempty_tests cargo test --lib --workspace --quiet; then
     pass "Unit tests pass"
 else
     fail "Unit tests failed"
@@ -133,12 +137,10 @@ fi
 # Test 8: CLI entrypoint
 echo ""
 echo "8. Testing CLI entrypoint..."
-CLI_OUTPUT=$(cargo run --bin bootforge-cli -- --help 2>&1)
-CLI_STATUS=$?
-if [ $CLI_STATUS -eq 0 ] && echo "$CLI_OUTPUT" | grep -qiE "(bootforge|usage|options|--help)"; then
-    pass "CLI entrypoint works (--help flag)"
+if check_cli_help; then
+    pass "CLI entrypoint emits expected --help stdout"
 else
-    fail "CLI entrypoint failed"
+    fail "CLI entrypoint failed or returned unexpected help"
 fi
 
 # Test 9: Code formatting
@@ -150,7 +152,7 @@ else
     fail "Code formatting check failed (run: cargo fmt)"
 fi
 
-# Test 10: Clippy lints (warnings allowed for smoke test)
+# Test 10: Clippy lints (warnings denied)
 echo ""
 echo "10. Running clippy lints..."
 if cargo clippy --workspace --all-targets --all-features -- -D warnings; then
@@ -167,20 +169,17 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo ""
 echo -e "Tests Passed: ${GREEN}$TESTS_PASSED${NC}"
 echo -e "Tests Failed: ${RED}$TESTS_FAILED${NC}"
+echo -e "Checks Unverified: ${YELLOW}$TESTS_UNVERIFIED${NC}"
 echo ""
 
-if [ $TESTS_FAILED -eq 0 ]; then
-    echo -e "${GREEN}✓ All smoke tests passed!${NC}"
-    echo ""
-    echo "BootForge is ready for deployment."
-    echo ""
-    echo "Next steps:"
-    echo "  - Run: cargo run --bin bootforge-cli"
-    echo "  - Review: docs/RELEASE_CHECKLIST.md"
-    exit 0
-else
-    echo -e "${RED}✗ Some smoke tests failed.${NC}"
-    echo ""
-    echo "Please fix the issues before deploying."
+echo "Build/entrypoint diagnostics only; no deployment or release certification."
+if [ "$TESTS_FAILED" -gt 0 ]; then
+    echo -e "${RED}✗ Smoke tests failed.${NC}"
     exit 1
+elif [ "$TESTS_UNVERIFIED" -gt 0 ]; then
+    echo -e "${YELLOW}⚠ Smoke tests incomplete; resolve unverified checks.${NC}"
+    exit 2
+else
+    echo -e "${GREEN}✓ Automated smoke tests passed.${NC}"
+    exit 0
 fi

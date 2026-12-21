@@ -1,6 +1,6 @@
 #!/bin/bash
 # BootForge Health Check Script
-# Verifies USB detection and safe mode operation
+# Checks local build, read-only CLI report, and advisory binary inspection.
 
 set -o pipefail
 
@@ -13,11 +13,14 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo ""
 
 # Change to project root
-cd "$PROJECT_ROOT"
+cd "$PROJECT_ROOT" || exit 1
+# shellcheck source=readiness_helpers.sh
+source "$SCRIPT_DIR/readiness_helpers.sh" || exit 1
 
 # Track test results
 TESTS_PASSED=0
 TESTS_FAILED=0
+TESTS_UNVERIFIED=0
 
 # Color codes
 RED='\033[0;31m'
@@ -35,43 +38,42 @@ fail() {
     ((TESTS_FAILED++))
 }
 
-warn() {
-    echo -e "${YELLOW}⚠${NC} $1"
+unverified() {
+    echo -e "${YELLOW}⚠ UNVERIFIED:${NC} $1"
+    ((TESTS_UNVERIFIED++))
 }
 
 # Test 1: Rust toolchain
 echo "1. Checking Rust toolchain..."
-if command -v rustc >/dev/null 2>&1; then
-    RUST_VERSION=$(rustc --version | awk '{print $2}')
-    pass "Rust compiler found: $RUST_VERSION"
+if RUST_VERSION=$(rustc --version) && [[ "$RUST_VERSION" =~ ^rustc[[:space:]][0-9]+\.[0-9]+\.[0-9]+ ]]; then
+    pass "Rust compiler responds: $RUST_VERSION"
 else
-    fail "Rust compiler not found (install from https://rustup.rs)"
+    fail "Rust compiler unavailable or invalid version response"
 fi
 
 # Test 2: Cargo available
 echo ""
 echo "2. Checking Cargo build tool..."
-if command -v cargo >/dev/null 2>&1; then
-    CARGO_VERSION=$(cargo --version | awk '{print $2}')
-    pass "Cargo found: $CARGO_VERSION"
+if CARGO_VERSION=$(cargo --version) && [[ "$CARGO_VERSION" =~ ^cargo[[:space:]][0-9]+\.[0-9]+\.[0-9]+ ]]; then
+    pass "Cargo responds: $CARGO_VERSION"
 else
-    fail "Cargo not found"
+    fail "Cargo unavailable or invalid version response"
 fi
 
 # Test 3: libusb system library
 echo ""
 echo "3. Checking libusb system library..."
-if pkg-config --exists libusb-1.0 2>/dev/null; then
-    LIBUSB_VERSION=$(pkg-config --modversion libusb-1.0)
-    pass "libusb-1.0 found: $LIBUSB_VERSION"
+if pkg-config --exists libusb-1.0 2>/dev/null &&
+    LIBUSB_VERSION=$(pkg-config --modversion libusb-1.0) && [ -n "$LIBUSB_VERSION" ]; then
+    pass "libusb-1.0 found via pkg-config: $LIBUSB_VERSION"
 elif [ -f /usr/lib/libusb-1.0.so ] || [ -f /usr/local/lib/libusb-1.0.dylib ] || [ -f /opt/homebrew/lib/libusb-1.0.dylib ]; then
-    pass "libusb-1.0 library found (version check unavailable)"
+    unverified "libusb library file detected; version not established"
 elif [ "$(uname)" = "Darwin" ]; then
-    warn "libusb not found via pkg-config (macOS may use native IOKit)"
-elif [ "$(uname)" = "MINGW" ] || [ "$(uname)" = "MSYS" ]; then
-    warn "libusb detection skipped on Windows (WinUSB used)"
+    unverified "libusb not found via pkg-config (macOS may use native IOKit)"
+elif [[ "$(uname)" == MINGW* || "$(uname)" == MSYS* ]]; then
+    unverified "libusb detection skipped on Windows (WinUSB used)"
 else
-    warn "libusb-1.0 not detected (install: apt install libusb-1.0-0-dev, yum install libusb1-devel, or brew install libusb) - build may still succeed via bundled libs"
+    unverified "libusb-1.0 not detected (install: apt install libusb-1.0-0-dev, yum install libusb1-devel, or brew install libusb) - build may still succeed via bundled libs"
 fi
 
 # Test 4: Project builds successfully
@@ -104,7 +106,7 @@ fi
 # Test 7: Unit tests pass
 echo ""
 echo "7. Running unit tests..."
-if cargo test --lib -p libbootforge --quiet; then
+if run_nonempty_tests cargo test --lib -p libbootforge --quiet; then
     pass "libbootforge unit tests pass"
 else
     fail "libbootforge unit tests failed"
@@ -113,31 +115,49 @@ fi
 # Test 8: USB detection capability
 echo ""
 echo "8. Testing USB device detection..."
-CLI_OUTPUT=$(cargo run --bin bootforge-cli --quiet 2>&1)
-CLI_STATUS=$?
-if [ $CLI_STATUS -ne 0 ]; then
-    fail "USB detection command failed"
-elif echo "$CLI_OUTPUT" | grep -qE "(Device|USB|VID|PID|No devices)"; then
-    pass "USB detection capability confirmed"
+# Capture only stdout. A successful process is not proof that a physical
+# device was observed. The scanner may omit unreadable descriptors.
+if ! CLI_OUTPUT=$(cargo run --quiet -p libbootforge --bin bootforge-cli); then
+    fail "USB scan command failed"
+elif [ "$CLI_OUTPUT" = "No USB devices found." ]; then
+    unverified "USB scan reports no devices; physical-device detection not established"
+elif printf '%s\n' "$CLI_OUTPUT" | grep -Fx 'USB Devices Found:' >/dev/null &&
+    printf '%s\n' "$CLI_OUTPUT" | grep -E '^Bus [0-9]{3} Device [0-9]{3} ID [[:xdigit:]]{4}:[[:xdigit:]]{4}$' >/dev/null; then
+    pass "CLI returned a device record (independent hardware comparison still required)"
 else
-    warn "USB detection test inconclusive (may require connected devices)"
+    fail "USB scan returned unexpected or incomplete stdout"
 fi
 
-# Test 9: No write operations in binary
+# Test 9: Binary strings are advisory, never proof of read-only safety.
 echo ""
-echo "9. Verifying read-only safety..."
-if [ ! -f target/debug/bootforge-cli ]; then
-    fail "bootforge-cli binary unavailable for read-only inspection"
-elif strings target/debug/bootforge-cli 2>/dev/null | grep -qiE "(write_bulk|write_control|format|erase|flash)"; then
-    warn "Potential write operations found in binary (manual review needed)"
+echo "9. Inspecting binary strings (advisory)..."
+CLI_BINARY="${CARGO_TARGET_DIR:-target}/debug/bootforge-cli"
+if [ ! -f "$CLI_BINARY" ] && [ -f "${CLI_BINARY}.exe" ]; then
+    CLI_BINARY="${CLI_BINARY}.exe"
+fi
+if [ ! -s "$CLI_BINARY" ]; then
+    fail "bootforge-cli binary unavailable for inspection"
 else
-    pass "No obvious write operations detected in binary"
+    # Record extraction status separately; grep must consume the entire stream.
+    if ! BINARY_STRINGS=$(strings "$CLI_BINARY") || [ -z "$BINARY_STRINGS" ]; then
+        fail "Binary string extraction failed or returned no evidence"
+    else
+        printf '%s\n' "$BINARY_STRINGS" | grep -iE '(write_bulk|write_control|format|erase|flash)' >/dev/null
+        match_status=$?
+        if [ "$match_status" -gt 1 ]; then
+            fail "Binary string inspection failed"
+        elif [ "$match_status" -eq 0 ]; then
+            unverified "Potential operation strings found; manual review required (including benign matches)"
+        else
+            pass "No matching strings observed (heuristic only; safety not established)"
+        fi
+    fi
 fi
 
 # Test 10: Audit logging service
 echo ""
 echo "10. Testing audit logging service..."
-if cargo test -p audit-logging --lib --quiet; then
+if run_nonempty_tests cargo test -p audit-logging --lib --quiet; then
     pass "Audit logging service tests completed"
 else
     fail "Audit logging service tests failed"
@@ -151,20 +171,18 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo ""
 echo -e "Tests Passed: ${GREEN}$TESTS_PASSED${NC}"
 echo -e "Tests Failed: ${RED}$TESTS_FAILED${NC}"
+echo -e "Checks Unverified: ${YELLOW}$TESTS_UNVERIFIED${NC}"
 echo ""
 
-if [ $TESTS_FAILED -eq 0 ]; then
-    echo -e "${GREEN}✓ All health checks passed!${NC}"
-    echo ""
-    echo "BootForge is ready for use."
-    echo ""
-    echo "Next steps:"
-    echo "  - Run: cargo run --bin bootforge-cli"
-    echo "  - Run: ./scripts/smoke-test.sh"
-    exit 0
-else
-    echo -e "${RED}✗ Some health checks failed.${NC}"
-    echo ""
-    echo "Please resolve the failed checks before using BootForge."
+echo "Not a safety, native artifact, or release certification."
+if [ "$TESTS_FAILED" -gt 0 ]; then
+    echo -e "${RED}✗ Health checks failed.${NC}"
     exit 1
+elif [ "$TESTS_UNVERIFIED" -gt 0 ]; then
+    echo -e "${YELLOW}⚠ Health checks incomplete; resolve unverified checks.${NC}"
+    exit 2
+else
+    echo -e "${GREEN}✓ Automated health checks passed.${NC}"
+    echo "Independent hardware and read-only safety verification remain required."
+    exit 0
 fi
